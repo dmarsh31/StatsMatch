@@ -9,6 +9,7 @@
     let view = [0, 0, 900, 560];
     let drag = null;
     let moved = false;
+    let selected = null;
 
     function element(tag, text, parent, className) {
         const node = document.createElement(tag);
@@ -25,11 +26,18 @@
     }
 
     function select(player) {
+        selected = player;
         elements.forEach((node, id) => {
-            node.setAttribute('aria-pressed', String(id === player.id));
-            node.querySelector('circle').setAttribute('r', id === player.id ? '13' : '9');
+            const active = id === player?.id;
+            node.setAttribute('aria-pressed', String(active));
+            node.querySelector('circle').setAttribute('r', active ? '13' : '9');
         });
         panel.replaceChildren();
+        if (!player) {
+            element('h2', 'Select a player', panel);
+            element('p', 'Choose a point on the map.', panel, 'muted');
+            return;
+        }
         if (player.photo && /^https?:\/\//.test(player.photo)) {
             const photo = element('img', '', panel, 'avatar large');
             photo.src = player.photo;
@@ -37,6 +45,7 @@
         }
         element('h2', player.name, panel);
         element('p', `${player.position || 'Outfield player'} · Group ${player.cluster}`, panel, 'muted');
+        if (player.teams.length) element('p', player.teams.join(' · '), panel, 'muted');
         element('p', `${player.minutes} saved minutes · ${player.imputed} features estimated`, panel, 'muted');
         profileLink(player, panel, 'View player profile');
     }
@@ -111,5 +120,86 @@
     });
     svg.addEventListener('pointerup', () => { drag = null; });
     svg.addEventListener('pointercancel', () => { drag = null; });
-    select(model.points[0]);
+    const filters = document.getElementById('map-filters');
+    const team = filters.elements.namedItem('team');
+    const position = filters.elements.namedItem('position');
+    const stat = filters.elements.namedItem('stat');
+    const minimum = filters.elements.namedItem('minimum');
+    const controls = [team, position, stat, minimum];
+    const url = new URL(window.location.href);
+
+    function populate(select, values) {
+        for (const value of [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b))) {
+            select.add(new Option(value, value));
+        }
+    }
+
+    populate(team, model.points.flatMap(player => player.teams));
+    populate(position, model.points.map(player => player.position));
+    populate(stat, model.points.flatMap(player => Object.keys(player.stats)));
+    for (const control of controls) control.value = url.searchParams.get(control.name) || '';
+    for (const control of [team, position, stat]) {
+        if (control.selectedIndex < 0) control.value = '';
+    }
+    if (minimum.validity.rangeUnderflow) minimum.value = '';
+
+    function updateOptions(select, available) {
+        for (const option of select.options) {
+            option.disabled = Boolean(option.value) && !available.has(option.value);
+        }
+    }
+
+    function applyFilters() {
+        minimum.disabled = !stat.value;
+        if (minimum.disabled) minimum.value = '';
+        const threshold = Number(minimum.value);
+        const matchesTeam = player => !team.value || player.teams.includes(team.value);
+        const matchesPosition = player => !position.value || player.position === position.value;
+        const positions = new Set(model.points.filter(matchesTeam).map(player => player.position));
+        if (position.value && !positions.has(position.value)) position.value = '';
+        const teams = new Set(model.points.filter(matchesPosition).flatMap(player => player.teams));
+        updateOptions(team, teams);
+        updateOptions(position, positions);
+        const visible = model.points.filter(player => {
+            const matches = matchesTeam(player) && matchesPosition(player)
+                && (!stat.value || player.stats[stat.value] >= threshold);
+            const node = elements.get(player.id);
+            node.style.display = matches ? '' : 'none';
+            node.setAttribute('tabindex', matches ? '0' : '-1');
+            return matches;
+        });
+        if (selected && !visible.includes(selected)) select(null);
+        document.getElementById('map-count').textContent = visible.length;
+        document.getElementById('map-results').textContent = `${visible.length} ${visible.length === 1 ? 'player' : 'players'}`;
+        document.getElementById('map-no-matches').hidden = visible.length > 0;
+        return visible;
+    }
+
+    function updateFilters(event) {
+        if (event?.type === 'submit') event.preventDefault();
+        minimum.disabled = !stat.value;
+        if (!filters.checkValidity()) return;
+        const visible = applyFilters();
+        for (const {name, value} of controls) {
+            if (value) url.searchParams.set(name, value);
+            else url.searchParams.delete(name);
+        }
+        window.history.replaceState(null, '', url);
+        return visible;
+    }
+
+    filters.addEventListener('change', updateFilters);
+    minimum.addEventListener('input', updateFilters);
+    filters.addEventListener('submit', updateFilters);
+    filters.addEventListener('reset', event => {
+        event.preventDefault();
+        for (const control of controls) control.value = '';
+        updateFilters(event);
+    });
+    document.getElementById('map-settings').addEventListener('formdata', event => {
+        for (const {name, value} of controls) if (value) event.formData.set(name, value);
+    });
+    const visible = updateFilters();
+    if (visible.length) select(visible[0]);
+    filters.hidden = false;
 })();

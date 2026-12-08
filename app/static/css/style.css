@@ -517,7 +517,8 @@ img.avatar {
     min-width: 0;
 }
 
-.compare-selectors select {
+.compare-selectors select,
+.map-controls select {
     width: 100%;
     padding: 14px;
     border: 1px solid var(--line);
@@ -558,6 +559,11 @@ button:disabled {
 
 .map-controls > div {
     flex: 1 1 160px;
+    min-width: 0;
+}
+
+.map-controls[hidden] {
+    display: none;
 }
 
 .map-layout {

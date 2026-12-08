@@ -1,4 +1,12 @@
 {% extends "base.html" %}
+{% macro stat_cell(value, other, partial) %}
+    {% set number = value|float(default=none) %}
+    {% set other_number = other|float(default=none) %}
+    <td>
+        {{ value if value is not none else '—' }}{% if partial %}<sup title="Some competition data is missing">*</sup>{% endif %}
+        {% if number is not none and other_number is not none and number > other_number %}<span class="tag">Higher</span>{% endif %}
+    </td>
+{% endmacro %}
 {% block content %}
 <div class="intro">
     <div>
@@ -57,7 +65,9 @@
                 <th scope="row">{{ label }}</th>
                 {% for column in columns %}
                 {% set value = column.stat[group][field] if column.stat else none %}
-                <td>{{ value if value is not none else '—' }}{% if value is not none and column.stat.partial[group][field] %}<sup title="Some competition data is missing">*</sup>{% endif %}</td>
+                {% set other = columns[1 - loop.index0].stat %}
+                {{ stat_cell(value, other[group][field] if other else none,
+                             value is not none and column.stat.partial[group][field]) }}
                 {% endfor %}
             </tr>
             {% endfor %}
@@ -67,7 +77,9 @@
                 {% for column in columns %}
                 {% set stat = column.stat %}
                 {% set rate = per_90(stat.goals[field], stat.games.minutes) if stat else '—' %}
-                <td>{{ rate }}{% if rate != '—' and (stat.partial.goals[field] or stat.partial.games.minutes) %}<sup title="Some competition data is missing">*</sup>{% endif %}</td>
+                {% set other = columns[1 - loop.index0].stat %}
+                {{ stat_cell(rate, per_90(other.goals[field], other.games.minutes) if other else none,
+                             rate != '—' and (stat.partial.goals[field] or stat.partial.games.minutes)) }}
                 {% endfor %}
             </tr>
             {% endfor %}

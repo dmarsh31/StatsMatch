@@ -44,7 +44,8 @@ def build_similarity_map(clusters=2, minimum_minutes=90):
                 vector.append(np.nan)
         if np.isfinite(vector).sum() < 3:
             continue
-        candidates.append(dict(player, minutes=minutes))
+        teams = {(block.get('team') or {}).get('name') for block in blocks}
+        candidates.append(dict(player, minutes=minutes, teams=sorted(teams - {None, ''})))
         vectors.append(vector)
 
     result = {'points': [], 'message': None, 'season': DEFAULT_SEASON,
@@ -82,6 +83,9 @@ def build_similarity_map(clusters=2, minimum_minutes=90):
         result['points'].append({
             'id': player['id'], 'name': player['name'], 'position': player.get('position', ''),
             'photo': player.get('photo', ''), 'minutes': player['minutes'],
+            'teams': player['teams'],
+            'stats': {label: value for (label, _, _), value in zip(FEATURES, vectors[index])
+                      if np.isfinite(value)},
             'cluster': int(labels[index]) + 1, 'x': float(coordinates[index, 0]),
             'y': float(coordinates[index, 1]), 'imputed': int(missing[index].sum()),
             'nearest': [candidates[other]['id'] for other in nearest],

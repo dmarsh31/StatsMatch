@@ -7,9 +7,9 @@
         <p class="muted">Explore combined {{ model.season }} season stats from saved players.</p>
         <p class="muted">Players only appear on this map when you have opened their detail page and have enough statistics to compare.</p>
     </div>
-    <div class="count"><strong>{{ model.points|length }}</strong><span>players on the map</span></div>
+    <div class="count"><strong id="map-count">{{ model.points|length }}</strong><span>players on the map</span></div>
 </div>
-<form class="search map-controls" method="get">
+<form class="search map-controls" id="map-settings" method="get">
     <div><label for="clusters">K-means groups</label><input id="clusters" name="clusters" type="number" min="2" max="8" value="{{ clusters }}" required></div>
     <div><label for="minutes">Minimum minutes</label><input id="minutes" name="minutes" type="number" min="1" max="10000" value="{{ minimum_minutes }}" required></div>
     <button>Update map</button>
@@ -17,7 +17,21 @@
 {% if model.message %}
 <div class="empty"><h2>More saved stats needed</h2><p>{{ model.message }}</p><a href="{{ url_for('search.index') }}">Browse players</a></div>
 {% else %}
-<div class="results"><h2>{{ model.clusters }} groups · {{ model.points|length }} players</h2><span class="muted">{{ model.cached }} players have cached stats</span></div>
+<form class="search map-controls" id="map-filters" hidden>
+    <div><label for="map-team">Team</label><select id="map-team" name="team"><option value="">Any team</option></select></div>
+    <div><label for="map-position">Position</label><select id="map-position" name="position"><option value="">Any position</option></select></div>
+    <div><label for="map-stat">Statistic per 90</label><select id="map-stat" name="stat"><option value="">Any statistic</option></select></div>
+    <div><label for="map-minimum">Minimum per 90</label><input id="map-minimum" name="minimum" type="number" min="0" step="any" placeholder="0" disabled></div>
+    <button type="reset">Clear filters</button>
+</form>
+<div class="results">
+    <h2>{{ model.clusters }} groups · <span id="map-results" role="status">{{ model.points|length }} players</span></h2>
+    <div class="muted">
+        <div>{{ model.cached }} players have cached stats</div>
+        <div>{{ model.eligible }} players have enough stats for the map</div>
+    </div>
+</div>
+<p class="empty" id="map-no-matches" hidden>No players match these filters.</p>
 <p class="muted">Select a player to view their details. Drag to pan, scroll to zoom, or use the zoom buttons.</p>
 <div class="map-layout">
     <div class="map-panel">
